@@ -90,25 +90,18 @@ export async function getBusinessNumber(): Promise<string | null> {
   }
 }
 
-/** Uploads an Ogg/Opus clip and sends it as a WhatsApp voice note. */
+/** Hosts an Ogg/Opus clip in public storage and sends it as a WhatsApp voice note by link. */
 export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise<{ ok: boolean; error?: string }> {
-  const { lovable, connection } = keys();
-  const form = new FormData();
-  form.append("messaging_product", "whatsapp");
-  form.append("type", "audio/ogg");
-  form.append("file", new Blob([audio], { type: "audio/ogg" }), "reply.ogg");
-  const up = await fetch(`${GATEWAY_URL}/media`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": connection },
-    body: form,
-  });
-  const upText = await up.text();
-  if (!up.ok) return { ok: false, error: `upload ${up.status}: ${upText.slice(0, 300)}` };
-  const id = (JSON.parse(upText) as { id?: string }).id;
-  if (!id) return { ok: false, error: "upload returned no id" };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const bucket = "whatsapp-voice";
+  await supabaseAdmin.storage.createBucket(bucket, { public: true }).catch(() => {});
+  const path = `${Date.now()}-${crypto.randomUUID()}.ogg`;
+  const up = await supabaseAdmin.storage.from(bucket).upload(path, audio, { contentType: "audio/ogg" });
+  if (up.error) return { ok: false, error: `upload: ${up.error.message}` };
+  const link = supabaseAdmin.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   const res = await gatewayFetch("/messages", {
     method: "POST",
-    body: JSON.stringify({ messaging_product: "whatsapp", to: normalizePhone(to), type: "audio", audio: { id } }),
+    body: JSON.stringify({ messaging_product: "whatsapp", to: normalizePhone(to), type: "audio", audio: { link } }),
   });
   if (!res.ok) return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
   await res.body?.cancel().catch(() => {});
