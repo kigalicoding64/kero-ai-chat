@@ -89,3 +89,32 @@ export async function getBusinessNumber(): Promise<string | null> {
     return null;
   }
 }
+
+/** Hosts an Ogg/Opus clip in public storage and sends it as a WhatsApp voice note by link. */
+export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise<{ ok: boolean; error?: string }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const bucket = "whatsapp-voice";
+  await supabaseAdmin.storage.createBucket(bucket, { public: true }).catch(() => {});
+  const path = `${Date.now()}-${crypto.randomUUID()}.ogg`;
+  const up = await supabaseAdmin.storage.from(bucket).upload(path, audio, { contentType: "audio/ogg" });
+  if (up.error) return { ok: false, error: `upload: ${up.error.message}` };
+  const link = supabaseAdmin.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  const res = await gatewayFetch("/messages", {
+    method: "POST",
+    body: JSON.stringify({ messaging_product: "whatsapp", to: normalizePhone(to), type: "audio", audio: { link } }),
+  });
+  if (!res.ok) return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
+  await res.body?.cancel().catch(() => {});
+  return { ok: true };
+}
+
+/** After a text reply to a voice note, also send it spoken. Never throws. */
+export async function sendSpokenReply(to: string, reply: string): Promise<void> {
+  try {
+    const { synthesizeVoiceNote } = await import("@/lib/whatsapp/voice.server");
+    const r = await sendWhatsAppVoice(to, await synthesizeVoiceNote(reply));
+    if (!r.ok) console.warn("[whatsapp] voice reply failed", r.error);
+  } catch (error) {
+    console.warn("[whatsapp] voice reply failed", error);
+  }
+}

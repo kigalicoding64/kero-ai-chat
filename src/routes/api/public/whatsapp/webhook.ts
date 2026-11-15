@@ -170,7 +170,7 @@ async function runInBackground(task: Promise<unknown>): Promise<boolean> {
 }
 
 async function handleInbound(admin: Admin, value: WaValue) {
-  const { sendWhatsAppText, sendTypingIndicator } = await import("@/lib/whatsapp/gateway.server");
+  const { sendWhatsAppText, sendTypingIndicator, sendSpokenReply } = await import("@/lib/whatsapp/gateway.server");
   const { generateWhatsAppReply } = await import("@/lib/whatsapp/reply.server");
   const contactName = value.contacts?.[0]?.profile?.name ?? null;
 
@@ -273,6 +273,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
       try {
         const reply = await generateWhatsAppReply([{ role: "user", content: text }]);
         await sendWhatsAppText(from, reply);
+        if (text.startsWith("[Voice note]")) await sendSpokenReply(from, reply);
       } catch (error) {
         console.error("[whatsapp] guest reply failed", error);
       }
@@ -368,6 +369,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
     }
 
     const sent = await sendWhatsAppText(from, reply);
+    if (sent.ok && text.startsWith("[Voice note]")) await sendSpokenReply(from, reply);
     await admin.from("whatsapp_messages").insert({
       conversation_id: thread!.id,
       user_id: number.user_id,
