@@ -89,3 +89,39 @@ export async function getBusinessNumber(): Promise<string | null> {
     return null;
   }
 }
+
+/** Uploads an Ogg/Opus clip and sends it as a WhatsApp voice note. */
+export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise<{ ok: boolean; error?: string }> {
+  const { lovable, connection } = keys();
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", "audio/ogg");
+  form.append("file", new Blob([audio], { type: "audio/ogg" }), "reply.ogg");
+  const up = await fetch(`${GATEWAY_URL}/media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": connection },
+    body: form,
+  });
+  const upText = await up.text();
+  if (!up.ok) return { ok: false, error: `upload ${up.status}: ${upText.slice(0, 300)}` };
+  const id = (JSON.parse(upText) as { id?: string }).id;
+  if (!id) return { ok: false, error: "upload returned no id" };
+  const res = await gatewayFetch("/messages", {
+    method: "POST",
+    body: JSON.stringify({ messaging_product: "whatsapp", to: normalizePhone(to), type: "audio", audio: { id } }),
+  });
+  if (!res.ok) return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
+  await res.body?.cancel().catch(() => {});
+  return { ok: true };
+}
+
+/** After a text reply to a voice note, also send it spoken. Never throws. */
+export async function sendSpokenReply(to: string, reply: string): Promise<void> {
+  try {
+    const { synthesizeVoiceNote } = await import("@/lib/whatsapp/voice.server");
+    const r = await sendWhatsAppVoice(to, await synthesizeVoiceNote(reply));
+    if (!r.ok) console.warn("[whatsapp] voice reply failed", r.error);
+  } catch (error) {
+    console.warn("[whatsapp] voice reply failed", error);
+  }
+}

@@ -88,3 +88,28 @@ export async function transcribeVoiceNote(audio: { data: ArrayBuffer; mime: stri
   }
   throw new Error("transcription unavailable");
 }
+
+// openai/gpt-4o-mini-tts is used because it returns Ogg/Opus, the format WhatsApp plays as a voice note
+// (the Gemini TTS models only return WAV/PCM, which WhatsApp rejects).
+const TTS_MODEL = "openai/gpt-4o-mini-tts";
+
+/** Turns a reply into a spoken Ogg/Opus voice note. */
+export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) throw new Error("LOVABLE_API_KEY missing");
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
+    method: "POST",
+    signal: AbortSignal.timeout(20_000),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
+    body: JSON.stringify({
+      model: TTS_MODEL,
+      input: text.replace(/[*_`#>]/g, "").slice(0, 1500),
+      voice: "alloy",
+      instructions: "Speak warmly and naturally, like a friendly professional customer support agent. Use the language of the text.",
+      response_format: "opus",
+      stream_format: "audio",
+    }),
+  });
+  if (!res.ok) throw new Error(`speech failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  return res.arrayBuffer();
+}
