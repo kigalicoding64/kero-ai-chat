@@ -98,6 +98,39 @@ export type Database = {
         }
         Relationships: []
       }
+      kero_developer_keys: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       kero_provider_settings: {
         Row: {
           active_provider: string
@@ -127,6 +160,53 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      kero_verifications: {
+        Row: {
+          app_name: string
+          created_at: string
+          developer_key_id: string
+          expires_at: string
+          id: string
+          metadata: Json
+          phone: string | null
+          status: string
+          token: string
+          verified_at: string | null
+        }
+        Insert: {
+          app_name: string
+          created_at?: string
+          developer_key_id: string
+          expires_at: string
+          id?: string
+          metadata?: Json
+          phone?: string | null
+          status?: string
+          token: string
+          verified_at?: string | null
+        }
+        Update: {
+          app_name?: string
+          created_at?: string
+          developer_key_id?: string
+          expires_at?: string
+          id?: string
+          metadata?: Json
+          phone?: string | null
+          status?: string
+          token?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kero_verifications_developer_key_id_fkey"
+            columns: ["developer_key_id"]
+            isOneToOne: false
+            referencedRelation: "kero_developer_keys"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       messages: {
         Row: {

@@ -91,7 +91,7 @@ export async function getBusinessNumber(): Promise<string | null> {
 }
 
 /** Hosts an Ogg/Opus clip in public storage and sends it as a WhatsApp voice note by link. */
-export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise<{ ok: boolean; error?: string }> {
+export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise<{ ok: boolean; id?: string | null; error?: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const bucket = "whatsapp-voice";
   await supabaseAdmin.storage.createBucket(bucket, { public: true }).catch(() => {});
@@ -103,9 +103,40 @@ export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise
     method: "POST",
     body: JSON.stringify({ messaging_product: "whatsapp", to: normalizePhone(to), type: "audio", audio: { link } }),
   });
-  if (!res.ok) return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
-  await res.body?.cancel().catch(() => {});
-  return { ok: true };
+  const raw = await res.text();
+  if (!res.ok) return { ok: false, error: `${res.status}: ${raw.slice(0, 300)}` };
+  try {
+    return { ok: true, id: (JSON.parse(raw) as { messages?: { id?: string }[] }).messages?.[0]?.id ?? null };
+  } catch {
+    return { ok: true, id: null };
+  }
+}
+
+/** True when the person asked for a written answer (e.g. "write it", "andika", "en texte"). */
+export function wantsText(text: string): boolean {
+  return /\b(text|txt|write|written|type it|in writing|andika|nyandikira|mu nyandiko|texte|écri|ecri|maandishi|andikia)\b/i.test(text);
+}
+
+/**
+ * Mirrors the channel: a voice note gets a voice note only, typed text gets text only.
+ * Falls back to text if the voice reply can't be made, so the person always gets an answer.
+ */
+export async function sendMirroredReply(
+  to: string,
+  reply: string,
+  inbound: string,
+): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  if (inbound.startsWith("[Voice note]") && !wantsText(inbound)) {
+    try {
+      const { synthesizeVoiceNote } = await import("@/lib/whatsapp/voice.server");
+      const r = await sendWhatsAppVoice(to, await synthesizeVoiceNote(reply));
+      if (r.ok) return { ok: true, id: r.id ?? null };
+      console.warn("[whatsapp] voice reply failed, sending text", r.error);
+    } catch (error) {
+      console.warn("[whatsapp] voice reply failed, sending text", error);
+    }
+  }
+  return sendWhatsAppText(to, reply);
 }
 
 /** After a text reply to a voice note, also send it spoken. Never throws. */

@@ -170,7 +170,7 @@ async function runInBackground(task: Promise<unknown>): Promise<boolean> {
 }
 
 async function handleInbound(admin: Admin, value: WaValue) {
-  const { sendWhatsAppText, sendTypingIndicator, sendSpokenReply } = await import("@/lib/whatsapp/gateway.server");
+  const { sendWhatsAppText, sendTypingIndicator, sendMirroredReply } = await import("@/lib/whatsapp/gateway.server");
   const { generateWhatsAppReply } = await import("@/lib/whatsapp/reply.server");
   const contactName = value.contacts?.[0]?.profile?.name ?? null;
 
@@ -197,6 +197,16 @@ async function handleInbound(admin: Admin, value: WaValue) {
       } catch (error) {
         console.error("[whatsapp] voice note failed", error);
         voiceFailed = true;
+      }
+    }
+
+    // Developer "click to verify": answer instantly, skip the hotel relay and AI.
+    if (text) {
+      const { confirmVerification } = await import("@/lib/verify/verify.server");
+      const verifyReply = await confirmVerification(from, text);
+      if (verifyReply) {
+        await sendWhatsAppText(from, verifyReply);
+        continue;
       }
     }
 
@@ -272,8 +282,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
       if (REPLY_DELAY_MS) await sleep(REPLY_DELAY_MS);
       try {
         const reply = await generateWhatsAppReply([{ role: "user", content: text }]);
-        await sendWhatsAppText(from, reply);
-        if (text.startsWith("[Voice note]")) await sendSpokenReply(from, reply);
+        await sendMirroredReply(from, reply, text);
       } catch (error) {
         console.error("[whatsapp] guest reply failed", error);
       }
@@ -368,8 +377,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
       reply = "Sorry, I couldn't get to that just now. Please send your message again in a moment.";
     }
 
-    const sent = await sendWhatsAppText(from, reply);
-    if (sent.ok && text.startsWith("[Voice note]")) await sendSpokenReply(from, reply);
+    const sent = await sendMirroredReply(from, reply, text);
     await admin.from("whatsapp_messages").insert({
       conversation_id: thread!.id,
       user_id: number.user_id,

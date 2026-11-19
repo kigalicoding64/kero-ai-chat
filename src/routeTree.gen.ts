@@ -20,6 +20,8 @@ import { Route as AuthenticatedChatIndexRouteImport } from './routes/_authentica
 import { Route as AuthenticatedChatConversationIdRouteImport } from './routes/_authenticated/chat/$conversationId'
 import { Route as ApiPublicKeroHealthRouteImport } from './routes/api/public/kero-health'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
+import { Route as ApiPublicV1VerifyCreateRouteImport } from './routes/api/public/v1/verify/create'
+import { Route as ApiPublicV1VerifyStatusRouteImport } from './routes/api/public/v1/verify/status'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -77,6 +79,16 @@ const ApiPublicWhatsappWebhookRoute =
     path: '/api/public/whatsapp/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1VerifyCreateRoute = ApiPublicV1VerifyCreateRouteImport.update({
+  id: '/api/public/v1/verify/create',
+  path: '/api/public/v1/verify/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1VerifyStatusRoute = ApiPublicV1VerifyStatusRouteImport.update({
+  id: '/api/public/v1/verify/status',
+  path: '/api/public/v1/verify/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -89,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/api/public/kero-health': typeof ApiPublicKeroHealthRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/v1/verify/create': typeof ApiPublicV1VerifyCreateRoute
+  '/api/public/v1/verify/status': typeof ApiPublicV1VerifyStatusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -100,6 +114,8 @@ export interface FileRoutesByTo {
   '/api/public/kero-health': typeof ApiPublicKeroHealthRoute
   '/chat': typeof AuthenticatedChatIndexRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/v1/verify/create': typeof ApiPublicV1VerifyCreateRoute
+  '/api/public/v1/verify/status': typeof ApiPublicV1VerifyStatusRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -114,6 +130,8 @@ export interface FileRoutesById {
   '/api/public/kero-health': typeof ApiPublicKeroHealthRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/v1/verify/create': typeof ApiPublicV1VerifyCreateRoute
+  '/api/public/v1/verify/status': typeof ApiPublicV1VerifyStatusRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -128,6 +146,8 @@ export interface FileRouteTypes {
     | '/api/public/kero-health'
     | '/chat/'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/v1/verify/create'
+    | '/api/public/v1/verify/status'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,6 +159,8 @@ export interface FileRouteTypes {
     | '/api/public/kero-health'
     | '/chat'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/v1/verify/create'
+    | '/api/public/v1/verify/status'
   id:
     | '__root__'
     | '/'
@@ -152,6 +174,8 @@ export interface FileRouteTypes {
     | '/api/public/kero-health'
     | '/_authenticated/chat/'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/v1/verify/create'
+    | '/api/public/v1/verify/status'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -161,6 +185,8 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiPublicKeroHealthRoute: typeof ApiPublicKeroHealthRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
+  ApiPublicV1VerifyCreateRoute: typeof ApiPublicV1VerifyCreateRoute
+  ApiPublicV1VerifyStatusRoute: typeof ApiPublicV1VerifyStatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -242,6 +268,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/verify/create': {
+      id: '/api/public/v1/verify/create'
+      path: '/api/public/v1/verify/create'
+      fullPath: '/api/public/v1/verify/create'
+      preLoaderRoute: typeof ApiPublicV1VerifyCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/verify/status': {
+      id: '/api/public/v1/verify/status'
+      path: '/api/public/v1/verify/status'
+      fullPath: '/api/public/v1/verify/status'
+      preLoaderRoute: typeof ApiPublicV1VerifyStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -280,6 +320,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiPublicKeroHealthRoute: ApiPublicKeroHealthRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
+  ApiPublicV1VerifyCreateRoute: ApiPublicV1VerifyCreateRoute,
+  ApiPublicV1VerifyStatusRoute: ApiPublicV1VerifyStatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

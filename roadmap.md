@@ -8,4 +8,5 @@
 - [x] Personal-assistant guidance without claiming unsupported actions.
 - [x] Verify provider protocol, streaming, and admin authorization with automated tests.
 - [ ] Live Gemini reply and administrator-page check — requires a valid Gemini key and a signed-in administrator.
-- [ ] Live WhatsApp delivery — requires incoming-message routing and a real WhatsApp message.
+- [ ] Live WhatsApp delivery — requires incoming-message routing and a real WhatsApp message.- [x] WhatsApp: voice note → voice reply only; text → text only (text if the voice asks for it).
+- [x] Developer click-to-verify WhatsApp API (keys, create/status endpoints, webhook confirmation).

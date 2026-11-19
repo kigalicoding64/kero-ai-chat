@@ -8,6 +8,13 @@
       "when": 1791241072025,
       "tag": "0000_kero_provider_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795066547947,
+      "tag": "0001_developer_verify_api",
+      "breakpoints": true
     }
   ]
 }
