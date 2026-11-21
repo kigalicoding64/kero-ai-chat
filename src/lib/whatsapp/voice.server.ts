@@ -93,8 +93,24 @@ export async function transcribeVoiceNote(audio: { data: ArrayBuffer; mime: stri
 // (the Gemini TTS models only return WAV/PCM, which WhatsApp rejects).
 const TTS_MODEL = "openai/gpt-4o-mini-tts";
 
+const RW_HINT = /\b(muraho|mwaramutse|amakuru|murakoze|yego|oya|ndabizi|cyane|ubu|kandi|ariko|ni|uri|turi|mwiriwe|neza)\b/i;
+const RW_DIGITS = ["zeru","rimwe","kabiri","gatatu","kane","gatanu","gatandatu","karindwi","umunani","icyenda"];
+
+/** Makes text sound spoken: no markdown, links read as names, phone numbers read digit by digit. */
+export function prepareSpokenText(text: string, kinyarwanda: boolean): string {
+  return text
+    .replace(/[*_`#>]/g, "")
+    .replace(/https?:\/\/(www\.)?([^\s/]+)[^\s]*/gi, (_m, _w, host: string) => host.replace(/\./g, " dot "))
+    .replace(/\+?\d[\d\s-]{7,}\d/g, (num) => num.replace(/\D/g, "").split("").map((d) => kinyarwanda ? RW_DIGITS[Number(d)] : d).join(", "))
+    .replace(/\s*\n+\s*/g, ". ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 1500);
+}
+
 /** Turns a reply into a spoken Ogg/Opus voice note. */
 export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
+  const kinyarwanda = RW_HINT.test(text);
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("LOVABLE_API_KEY missing");
   const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
@@ -103,9 +119,11 @@ export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
     body: JSON.stringify({
       model: TTS_MODEL,
-      input: text.replace(/[*_`#>]/g, "").slice(0, 1500),
-      voice: "alloy",
-      instructions: "Speak warmly and naturally, like a friendly professional customer support agent. Use the language of the text.",
+      input: prepareSpokenText(text, kinyarwanda),
+      voice: "coral",
+      instructions: kinyarwanda
+        ? "Speak natural, everyday Rwandan Kinyarwanda like a warm young support agent from Kigali sending a WhatsApp voice note. Pronounce Kinyarwanda vowels clearly and evenly, keep the gentle rising and falling Rwandan melody, do not use an English accent, pause naturally at commas and sentences, relaxed medium pace, smiling friendly tone. Pronounce English loanwords like website or update as Rwandans normally do."
+        : "Speak like a warm, relaxed human support agent sending a WhatsApp voice note: conversational, natural pauses, medium pace, friendly smiling tone, never robotic. Use the language and accent that fits the text.",
       response_format: "opus",
       stream_format: "audio",
     }),
