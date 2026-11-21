@@ -208,6 +208,30 @@ export type Database = {
           },
         ]
       }
+      kero_voice_settings: {
+        Row: {
+          enabled: boolean
+          id: number
+          updated_at: string
+          voice_id: string | null
+          voice_name: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          id?: number
+          updated_at?: string
+          voice_id?: string | null
+          voice_name?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: number
+          updated_at?: string
+          voice_id?: string | null
+          voice_name?: string | null
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string

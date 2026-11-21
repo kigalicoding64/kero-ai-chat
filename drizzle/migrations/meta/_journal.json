@@ -15,6 +15,13 @@
       "when": 1795066547947,
       "tag": "0001_developer_verify_api",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795226012083,
+      "tag": "0002_kero_voice_settings",
+      "breakpoints": true
     }
   ]
 }

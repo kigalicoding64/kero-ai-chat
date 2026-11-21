@@ -7,6 +7,7 @@ import { KeroMark } from "@/components/kero/KeroMark";
 import { AiProviderSettings } from '@/components/kero/AiProviderSettings';
 import { StaffTools } from '@/components/kero/StaffTools';
 import { DeveloperKeys } from '@/components/kero/DeveloperKeys';
+import { VoiceStudio } from '@/components/kero/VoiceStudio';
 import { getAiAdminAccess } from '@/lib/provider-settings.functions';
 import { Button } from "@/components/ui/button";
 import { getProviderStatus, listAuditLogs, runConnectionTest } from "@/lib/diagnostics.functions";
@@ -77,6 +78,7 @@ function AdminPage() {
         <AiProviderSettings />
         <StaffTools />
         <DeveloperKeys />
+        <VoiceStudio />
 
         {configured === false && (
           <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">

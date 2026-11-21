@@ -111,6 +111,15 @@ export function prepareSpokenText(text: string, kinyarwanda: boolean): string {
 /** Turns a reply into a spoken Ogg/Opus voice note. */
 export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
   const kinyarwanda = RW_HINT.test(text);
+  const { activeClonedVoiceId, speakWithVoice } = await import("@/lib/whatsapp/cloned-voice.server");
+  const clonedId = await activeClonedVoiceId();
+  if (clonedId) {
+    try {
+      return await speakWithVoice(prepareSpokenText(text, kinyarwanda), clonedId, "opus_48000_64");
+    } catch (error) {
+      console.warn("[voice] cloned voice failed, using default voice", error);
+    }
+  }
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("LOVABLE_API_KEY missing");
   const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
