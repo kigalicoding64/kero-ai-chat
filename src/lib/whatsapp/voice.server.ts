@@ -129,9 +129,9 @@ export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
     body: JSON.stringify({
       model: TTS_MODEL,
       input: prepareSpokenText(text, kinyarwanda),
-      voice: "coral",
+      voice: "echo",
       instructions: kinyarwanda
-        ? "Speak natural, everyday Rwandan Kinyarwanda like a warm young support agent from Kigali sending a WhatsApp voice note. Pronounce Kinyarwanda vowels clearly and evenly, keep the gentle rising and falling Rwandan melody, do not use an English accent, pause naturally at commas and sentences, relaxed medium pace, smiling friendly tone. Pronounce English loanwords like website or update as Rwandans normally do."
+        ? "Speak natural, everyday Rwandan Kinyarwanda like a warm, friendly young man working in support from Kigali sending a WhatsApp voice note. Pronounce Kinyarwanda vowels clearly and evenly, keep the gentle rising and falling Rwandan melody, do not use an English accent, pause naturally at commas and sentences, relaxed medium pace, smiling friendly tone. Pronounce English loanwords like website or update as Rwandans normally do."
         : "Speak like a warm, relaxed human support agent sending a WhatsApp voice note: conversational, natural pauses, medium pace, friendly smiling tone, never robotic. Use the language and accent that fits the text.",
       response_format: "opus",
       stream_format: "audio",

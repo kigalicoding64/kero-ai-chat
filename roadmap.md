@@ -1,12 +1,2 @@
-# Kero provider settings
-- [x] Enable bounded current online lookups and preserve authenticated live hotel relay results.
-- [x] Test live sources and hotel fallback rules — 11 tests passed; real Kigali weather and news retrieved.
-- [ ] Confirm live hotel staff results — requires an authorized staff command; unknown sender was not handled.
-- [ ] Verify signed-in live-information chat — requester has no matching account; sign in to the preview.
-- [x] Secure admin key entry, validation, and NVIDIA/Gemini selection.
-- [x] Apply the selected provider to web chat, WhatsApp, and connection checks.
-- [x] Personal-assistant guidance without claiming unsupported actions.
-- [x] Verify provider protocol, streaming, and admin authorization with automated tests.
-- [ ] Live Gemini reply and administrator-page check — requires a valid Gemini key and a signed-in administrator.
-- [ ] Live WhatsApp delivery — requires incoming-message routing and a real WhatsApp message.- [x] WhatsApp: voice note → voice reply only; text → text only (text if the voice asks for it).
-- [x] Developer click-to-verify WhatsApp API (keys, create/status endpoints, webhook confirmation).
+# Roadmap
+- Weekly admin updates ("Kero, what's new this week?") and scheduled client reminders — needs approved WhatsApp templates for messages outside 24h.

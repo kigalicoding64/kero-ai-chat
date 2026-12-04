@@ -281,7 +281,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
       if (!text) continue;
       if (REPLY_DELAY_MS) await sleep(REPLY_DELAY_MS);
       try {
-        const reply = await generateWhatsAppReply([{ role: "user", content: text }]);
+        const reply = await generateWhatsAppReply([{ role: "user", content: text }], from);
         await sendMirroredReply(from, reply, text);
       } catch (error) {
         console.error("[whatsapp] guest reply failed", error);
@@ -371,7 +371,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
 
     let reply: string;
     try {
-      reply = await generateWhatsAppReply(turns);
+      reply = await generateWhatsAppReply(turns, from);
     } catch (error) {
       console.error("[whatsapp] reply generation failed", error);
       reply = "Sorry, I couldn't get to that just now. Please send your message again in a moment.";

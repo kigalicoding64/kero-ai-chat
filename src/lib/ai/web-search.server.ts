@@ -82,7 +82,7 @@ async function weather(text: string, signal: AbortSignal): Promise<string[]> {
   return [`Open-Meteo current model-based weather for ${place.name}, ${place.country}, timezone ${data.timezone}: ${JSON.stringify(data.current)}; units: ${JSON.stringify(data.current_units)}. Source: https://open-meteo.com/ (model estimates, not a live station measurement).`];
 }
 
-const EGREED_TOPIC = /\b(egreed|egreedtech|kero|support|service|services|product|products|price|pricing|course|courses|training|deploy|cloud|mail|drive|locate|ibona|igicu|rebalive|egreed id|account|api|hosting|website|school|software|contact|serivisi|igiciro|amasomo|huduma|bei|tarif|prix)\b/i;
+const EGREED_TOPIC = /\b(egreed|egreedtech|kero|support|service|services|product|products|price|pricing|course|courses|training|deploy|cloud|mail|drive|locate|ibona|igicu|rebalive|egreed id|account|api|hosting|website|school|software|contact|serivisi|igiciro|amasomo|huduma|bei|tarif|prix|pay|payment|paying|momo|mobile money|airtel|bank|invoice|plan|plans|subscribe|buy|kwishyura|amafaranga)\b/i;
 const EGREED_TTL_MS = 10 * 60 * 1000;
 let egreedCache: { at: number; items: { title: string; link: string; text: string }[] } | null = null;
 
@@ -92,7 +92,7 @@ async function egreedIndex(signal: AbortSignal) {
   const get = async (url: string) => {
     try { const r = await fetch(url, { headers: { "user-agent": "KeroAI/1.0" }, signal }); return r.ok ? (await r.text()).slice(0, 400000) : ""; } catch { return ""; }
   };
-  const [rss, home] = await Promise.all([get("https://support.egreedtech.org/rss.xml"), get("https://www.egreedtech.org/")]);
+  const [rss, home, pricing] = await Promise.all([get("https://support.egreedtech.org/rss.xml"), get("https://www.egreedtech.org/"), get("https://support.egreedtech.org/pricing")]);
   for (const m of rss.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1] ?? "";
     const title = xmlText(it.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "");
@@ -103,6 +103,8 @@ async function egreedIndex(signal: AbortSignal) {
   }
   const homeText = xmlText(home.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")).replace(/\s+/g, " ").slice(0, 2000);
   if (homeText) items.push({ title: "Egreed Technology website", link: "https://www.egreedtech.org/", text: homeText });
+  const pricingText = xmlText(pricing.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")).replace(/\s+/g, " ").slice(0, 6000);
+  if (pricingText) items.push({ title: "Egreed pricing plans payment mobile money bank", link: "https://support.egreedtech.org/pricing", text: pricingText });
   if (items.length) egreedCache = { at: Date.now(), items };
   return items;
 }
@@ -114,7 +116,7 @@ async function egreedSources(q: string, signal: AbortSignal): Promise<string[]> 
     const hay = `${i.title} ${i.text}`.toLowerCase();
     return { i, score: words.reduce((n, w) => n + (hay.includes(w) ? (i.title.toLowerCase().includes(w) ? 3 : 1) : 0), 0) };
   }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3)
-    .map(({ i }) => `Official Egreed source — ${i.title}: ${i.text.slice(0, 900)} ${i.link}`);
+    .map(({ i }) => `Official Egreed source — ${i.title}: ${i.text.slice(0, i.link.endsWith("/pricing") ? 6000 : 900)} ${i.link}`);
 }
 
 /** Returns a reference block for the latest user message, or "" when no lookup is useful. */
