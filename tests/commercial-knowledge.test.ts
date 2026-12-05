@@ -22,6 +22,7 @@ test("commercial feed uses server-side bearer authentication and returns exact d
     return Response.json({
       plans: [{ name: "AI Pro", priceRwf: 9500 }],
       payment: { availableMethods: [{ name: "MTN MoMo", account: "official-test-account" }] },
+      articles: [{ title: "Unrelated long article", body: "x".repeat(200_000) }],
     });
   }) as typeof fetch;
 
@@ -30,6 +31,7 @@ test("commercial feed uses server-side bearer authentication and returns exact d
   expect(result).toContain('"priceRwf":9500');
   expect(result).toContain("official-test-account");
   expect(result).toContain("single source of truth");
+  expect(result).not.toContain("Unrelated long article");
 });
 
 test("a failed commercial feed prevents unverified commercial quotes", async () => {

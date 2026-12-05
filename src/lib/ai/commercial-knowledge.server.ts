@@ -1,6 +1,6 @@
 // Server-only authenticated commercial feed. Credentials never reach the browser.
 
-const MAX_RESPONSE_CHARS = 120_000;
+const MAX_RESPONSE_CHARS = 500_000;
 const MAX_CONTEXT_CHARS = 30_000;
 
 function unavailable(reason: string): string {
@@ -44,7 +44,12 @@ export async function assistantKnowledgeContext(signal: AbortSignal): Promise<st
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       return unavailable("The feed did not return a JSON object.");
     }
-    const json = JSON.stringify(data);
+    // The feed also contains a large article/case-study library. It is not part of
+    // the commercial rules and would otherwise push pricing/payment out of context.
+    const commercial = { ...(data as Record<string, unknown>) };
+    delete commercial["articles"];
+    delete commercial["caseStudies"];
+    const json = JSON.stringify(commercial);
     const excerpt = json.length > MAX_CONTEXT_CHARS
       ? `${json.slice(0, MAX_CONTEXT_CHARS)}\n[Feed excerpt truncated; do not infer missing values.]`
       : json;
