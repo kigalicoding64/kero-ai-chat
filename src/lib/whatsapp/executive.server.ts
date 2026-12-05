@@ -1,8 +1,9 @@
 import { executivePhone, parseExecutiveCommand, safeOperationalUpdate } from './executive-commands';
 import { sendWhatsAppText, whatsappConfigured } from './gateway.server';
+import type { Database } from '@/integrations/supabase/types';
 
 type Admin = typeof import('@/integrations/supabase/client.server')['supabaseAdmin'];
-type Action = import('@/integrations/supabase/types')['Database']['public']['Tables']['kero_executive_actions']['Row'];
+type Action = Database['public']['Tables']['kero_executive_actions']['Row'];
 const HELP = 'Executive Assistant Mode. Commands: tell +250727400680 [message]; reply lead: [message]; update info: [customer-facing office or service update]; task: [task]; schedule task: 2026-12-06T14:00+02:00 [task]; briefing; show tasks. Tasks are saved plans, not automatic reminders. Prices and payment details must be updated in the official commercial feed.';
 
 export async function executiveIdentity(admin: Admin, phone: string): Promise<string | null> {
@@ -130,6 +131,6 @@ export async function reconcileExecutiveStatuses(admin: Admin, providerId: strin
       if (status.id === providerId && status.status && (rank[status.status] ?? -1) > (rank[best] ?? 0)) { best = status.status; error = status.errors?.[0]?.message ?? null; }
     }
   }
-  const result = await admin.from('kero_executive_actions').update({ delivery_status: best, error }).eq('provider_id', providerId);
+  const result = await admin.from('kero_executive_actions').update({ error }).eq('provider_id', providerId);
   if (result.error) throw new Error(result.error.message);
 }
