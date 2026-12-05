@@ -25,6 +25,7 @@ export type Database = {
           provider: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -51,21 +52,22 @@ export type Database = {
         Row: {
           action: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           user_id?: string | null
         }
         Update: {
           action?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           user_id?: string | null
         }
@@ -80,6 +82,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -109,6 +112,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -131,6 +135,71 @@ export type Database = {
         }
         Relationships: []
       }
+      kero_executive_actions: {
+        Row: {
+          actor_phone: string
+          confirmation_id: string | null
+          content: string
+          created_at: string
+          due_at: string | null
+          error: string | null
+          id: string
+          inbound_id: string | null
+          kind: string
+          provider_id: string | null
+          state: string
+          target_phone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_phone: string
+          confirmation_id?: string | null
+          content: string
+          created_at?: string
+          due_at?: string | null
+          error?: string | null
+          id?: string
+          inbound_id?: string | null
+          kind: string
+          provider_id?: string | null
+          state?: string
+          target_phone?: string | null
+        }
+        Update: {
+          actor_phone?: string
+          confirmation_id?: string | null
+          content?: string
+          created_at?: string
+          due_at?: string | null
+          error?: string | null
+          id?: string
+          inbound_id?: string | null
+          kind?: string
+          provider_id?: string | null
+          state?: string
+          target_phone?: string | null
+        }
+        Relationships: []
+      }
+      kero_executives: {
+        Row: {
+          display_name: string
+          enabled: boolean
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          display_name: string
+          enabled?: boolean
+          phone: string
+        }
+        Update: {
+          display_name?: string
+          enabled?: boolean
+          phone?: string
+        }
+        Relationships: []
+      }
       kero_provider_settings: {
         Row: {
           active_provider: string
@@ -141,6 +210,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active_provider?: string
           gemini_key_encrypted?: string | null
@@ -168,19 +238,20 @@ export type Database = {
           developer_key_id: string
           expires_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           phone: string | null
           status: string
           token: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           app_name: string
           created_at?: string
           developer_key_id: string
           expires_at: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           phone?: string | null
           status?: string
           token: string
@@ -192,7 +263,7 @@ export type Database = {
           developer_key_id?: string
           expires_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           phone?: string | null
           status?: string
           token?: string
@@ -216,6 +287,7 @@ export type Database = {
           voice_id: string | null
           voice_name: string | null
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           id?: number
@@ -244,6 +316,7 @@ export type Database = {
           token_count: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string
           conversation_id: string
@@ -283,6 +356,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -307,6 +381,7 @@ export type Database = {
           number_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           contact_name?: string | null
           contact_phone: string
@@ -348,6 +423,7 @@ export type Database = {
           user_id: string
           wa_message_id: string | null
         }
+        ComputedFields: never
         Insert: {
           content?: string
           conversation_id: string
@@ -396,6 +472,7 @@ export type Database = {
           verified: boolean
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           auto_reply?: boolean
           code_expires_at?: string | null
@@ -429,16 +506,17 @@ export type Database = {
           delivery_id: string
           event: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           processing_error: string | null
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           delivery_id: string
           event: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
@@ -447,7 +525,7 @@ export type Database = {
           delivery_id?: string
           event?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string

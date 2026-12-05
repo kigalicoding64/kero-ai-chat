@@ -1,0 +1,13 @@
+CREATE TABLE public.kero_executives (phone text PRIMARY KEY CHECK (phone ~ '^[1-9][0-9]{7,14}$'), display_name text NOT NULL, enabled boolean NOT NULL DEFAULT true);
+GRANT SELECT ON public.kero_executives TO authenticated;
+GRANT ALL ON public.kero_executives TO service_role;
+ALTER TABLE public.kero_executives ENABLE ROW LEVEL SECURITY;
+CREATE POLICY executive_admin_read ON public.kero_executives FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+INSERT INTO public.kero_executives (phone, display_name) VALUES ('250795822290', 'Mr. Brayan Shema');
+CREATE TABLE public.kero_executive_actions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), inbound_id text UNIQUE, actor_phone text NOT NULL, kind text NOT NULL CHECK (kind IN ('send','update','task','lead','briefing')), content text NOT NULL, target_phone text, due_at timestamptz, state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','sending','accepted','failed','uncertain','saved','completed')), provider_id text, confirmation_id text, error text, created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.kero_executive_actions TO authenticated;
+GRANT ALL ON public.kero_executive_actions TO service_role;
+ALTER TABLE public.kero_executive_actions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY executive_actions_admin_read ON public.kero_executive_actions FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+CREATE INDEX kero_executive_actions_recent ON public.kero_executive_actions (kind, created_at DESC);
+CREATE INDEX kero_executive_actions_provider ON public.kero_executive_actions (provider_id) WHERE provider_id IS NOT NULL;
