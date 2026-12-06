@@ -41,6 +41,7 @@ export async function sendWhatsAppText(
 ): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
   const res = await gatewayFetch("/messages", {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: normalizePhone(to),

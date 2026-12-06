@@ -20,6 +20,7 @@ async function patch(admin: Admin, id: string, fields: Partial<Action>) {
 }
 
 async function sendAction(admin: Admin, action: Action): Promise<string> {
+  if (action.delivery_status === 'failed') return `Not delivered to +${action.target_phone}: ${action.error ?? 'WhatsApp reported a delivery failure'}.`;
   if (action.state === 'accepted') return `Sent to +${action.target_phone}. WhatsApp accepted the message; delivery is not yet confirmed.`;
   if (action.state === 'sending' || action.state === 'uncertain') return 'The previous send has an unconfirmed outcome. I will not send it twice; please check delivery before trying again.';
   if (!action.target_phone) return 'No forwarded lead was found. Use tell +250… followed by the message.';
@@ -86,6 +87,11 @@ export async function handleExecutiveInbound(admin: Admin, from: string, inbound
     lead = latest.data;
   }
   const target = command.kind === 'send' ? command.target ?? lead?.target_phone ?? null : null;
+  if (command.kind === 'send' && !target) {
+    const sent = await sendWhatsAppText(from, 'No forwarded lead was found. Use tell +250… followed by the message.');
+    if (!sent.ok) throw new Error(sent.error);
+    return true;
+  }
   const inserted = await admin.from('kero_executive_actions').upsert({ inbound_id: inboundId, actor_phone: executivePhone(from) ?? from, kind: command.kind, content: command.content.slice(0, 4000), target_phone: target, due_at: command.kind === 'task' ? command.dueAt : null }, { onConflict: 'inbound_id', ignoreDuplicates: true });
   if (inserted.error) throw new Error(inserted.error.message);
   const existing = await admin.from('kero_executive_actions').select('*').eq('inbound_id', inboundId).single();
@@ -119,18 +125,33 @@ export async function recordForwardedLead(admin: Admin, from: string, content: s
   if (result.error) throw new Error(result.error.message);
 }
 
-export async function reconcileExecutiveStatuses(admin: Admin, providerId: string) {
-  const events = await admin.from('whatsapp_webhook_events').select('payload').eq('event', 'whatsapp.status').order('received_at', { ascending: false }).limit(100);
-  if (events.error) throw new Error(events.error.message);
-  const rank: Record<string, number> = { accepted: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
-  let best = 'accepted';
-  let error: string | null = null;
-  for (const event of events.data ?? []) {
-    const payload = event.payload as { entry?: { changes?: { value?: { statuses?: { id?: string; status?: string; errors?: { message?: string }[] }[] } }[] }[] };
-    for (const status of payload.entry?.[0]?.changes?.[0]?.value?.statuses ?? []) {
-      if (status.id === providerId && status.status && (rank[status.status] ?? -1) > (rank[best] ?? 0)) { best = status.status; error = status.errors?.[0]?.message ?? null; }
-    }
+type ExecutiveStatus = { id?: string; status?: string; timestamp?: string; errors?: { message?: string; title?: string }[] };
+
+export async function reconcileExecutiveStatuses(admin: Admin, providerId: string, currentStatuses?: ExecutiveStatus[]) {
+  const action = await admin.from('kero_executive_actions').select('id').eq('provider_id', providerId).limit(1).maybeSingle();
+  if (action.error) throw new Error(action.error.message);
+  if (!action.data) return false;
+  let statuses = currentStatuses;
+  if (!statuses) {
+    const events = await admin.from('whatsapp_webhook_events').select('payload').eq('event', 'whatsapp.status')
+      .contains('payload', { entry: [{ changes: [{ value: { statuses: [{ id: providerId }] } }] }] })
+      .order('received_at', { ascending: true }).limit(100);
+    if (events.error) throw new Error(events.error.message);
+    statuses = (events.data ?? []).flatMap(event => {
+      const payload = event.payload as { entry?: { changes?: { value?: { statuses?: ExecutiveStatus[] } }[] }[] };
+      return payload.entry?.[0]?.changes?.[0]?.value?.statuses ?? [];
+    });
   }
-  const result = await admin.from('kero_executive_actions').update({ error }).eq('provider_id', providerId);
-  if (result.error) throw new Error(result.error.message);
+  for (const status of statuses) {
+      if (status.id !== providerId || !status.status) continue;
+      const millis = status.timestamp ? Number(status.timestamp) * 1000 : NaN;
+      const result = await admin.rpc('record_executive_delivery', {
+        _provider_id: providerId, _status: status.status,
+        // Omit missing provider times rather than inventing a receipt-time value.
+        ... (Number.isFinite(millis) ? { _timestamp: new Date(millis).toISOString() } : {}),
+        _error: status.errors?.[0]?.message ?? status.errors?.[0]?.title ?? '',
+      });
+      if (result.error) throw new Error(result.error.message);
+  }
+  return true;
 }

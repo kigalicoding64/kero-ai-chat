@@ -141,6 +141,8 @@ export type Database = {
           confirmation_id: string | null
           content: string
           created_at: string
+          delivery_status: string
+          delivery_times: NonNullable<Json>
           due_at: string | null
           error: string | null
           id: string
@@ -156,6 +158,8 @@ export type Database = {
           confirmation_id?: string | null
           content: string
           created_at?: string
+          delivery_status?: string
+          delivery_times?: NonNullable<Json>
           due_at?: string | null
           error?: string | null
           id?: string
@@ -170,6 +174,8 @@ export type Database = {
           confirmation_id?: string | null
           content?: string
           created_at?: string
+          delivery_status?: string
+          delivery_times?: NonNullable<Json>
           due_at?: string | null
           error?: string | null
           id?: string
@@ -506,6 +512,7 @@ export type Database = {
           delivery_id: string
           event: string
           id: string
+          next_attempt_at: string
           payload: NonNullable<Json>
           processed_at: string | null
           processing_error: string | null
@@ -516,6 +523,7 @@ export type Database = {
           delivery_id: string
           event: string
           id?: string
+          next_attempt_at?: string
           payload: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
@@ -525,6 +533,7 @@ export type Database = {
           delivery_id?: string
           event?: string
           id?: string
+          next_attempt_at?: string
           payload?: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
@@ -543,6 +552,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      record_executive_delivery: {
+        Args: {
+          _error?: string
+          _provider_id: string
+          _status: string
+          _timestamp?: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

@@ -17,6 +17,7 @@ interface WaValue {
     document?: { caption?: string };
     button?: { text?: string };
     interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+    context?: { id?: string };
   }[];
   statuses?: {
     id?: string;
@@ -71,13 +72,13 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // 1. Durable inbox first, deduplicated on the delivery id.
-        const { data: existing } = await supabaseAdmin
+        const { data: existing, error: readError } = await supabaseAdmin
           .from("whatsapp_webhook_events")
           .select("id, processed_at")
           .eq("delivery_id", deliveryId)
           .maybeSingle();
 
-        if (existing?.processed_at) return new Response("ok");
+        if (readError) return new Response("storage error", { status: 500 });
 
         if (!existing) {
           const { error } = await supabaseAdmin
@@ -89,30 +90,42 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
           }
         }
 
-        const processDelivery = async () => {
+        const processDelivery = async (id: string, type: string, body: unknown) => {
           try {
-            if (event === "whatsapp.message") await handleInbound(supabaseAdmin, waValue(payload));
-            else if (event === "whatsapp.status") await handleStatus(supabaseAdmin, waValue(payload));
+            let complete = true;
+            if (type === "whatsapp.message") await handleInbound(supabaseAdmin, waValue(body));
+            else if (type === "whatsapp.status") complete = await handleStatus(supabaseAdmin, waValue(body));
+            const result = await supabaseAdmin.from("whatsapp_webhook_events")
+              .update({ processed_at: complete ? new Date().toISOString() : null, processing_error: null, next_attempt_at: new Date(Date.now() + 60_000).toISOString() })
+              .eq("delivery_id", id);
+            if (result.error) throw new Error(result.error.message);
+            return true; // Unmatched statuses are durably deferred until an outbound id exists.
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             console.error("[whatsapp] processing failed", message);
-            await supabaseAdmin
+            const saved = await supabaseAdmin
               .from("whatsapp_webhook_events")
-              .update({ processing_error: message.slice(0, 500) })
-              .eq("delivery_id", deliveryId);
+              .update({ processing_error: message.slice(0, 500), next_attempt_at: new Date(Date.now() + 60_000).toISOString() })
+              .eq("delivery_id", id);
+            if (saved.error) console.error("[whatsapp] recovery state write failed", saved.error.message);
             return false;
           }
-          await supabaseAdmin
-            .from("whatsapp_webhook_events")
-            .update({ processed_at: new Date().toISOString(), processing_error: null })
-            .eq("delivery_id", deliveryId);
-          return true;
         };
 
         // Replies take longer than the gateway's 5s window, which cut the work off
         // before Kero could answer. Acknowledge now and finish in the background.
-        const task = processDelivery();
-        if (event === "whatsapp.message" && (await runInBackground(task))) {
+        const task = (async () => {
+          const ok = existing?.processed_at ? true : await processDelivery(deliveryId, event, payload);
+          // Bounded recovery on new traffic; deferred failures cannot monopolize the batch.
+          const pending = await supabaseAdmin.from("whatsapp_webhook_events")
+            .select("delivery_id, event, payload").is("processed_at", null)
+            .neq("delivery_id", deliveryId).lte("next_attempt_at", new Date().toISOString())
+            .order("next_attempt_at", { ascending: true }).limit(3);
+          if (pending.error) throw new Error(pending.error.message);
+          for (const row of pending.data ?? []) await processDelivery(row.delivery_id, row.event, row.payload);
+          return ok;
+        })().catch((error) => { console.error("[whatsapp] recovery failed", error); return false; });
+        if (await runInBackground(task)) {
           return new Response("ok");
         }
         const ok = await task;
@@ -125,20 +138,24 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
 type Admin = typeof import("@/integrations/supabase/client.server")["supabaseAdmin"];
 
 async function handleStatus(admin: Admin, value: WaValue) {
+  const { reconcileExecutiveStatuses } = await import("@/lib/whatsapp/executive.server");
+  let complete = true;
   for (const status of value.statuses ?? []) {
     if (!status.id || !status.status) continue;
-    const { data: row } = await admin
+    const executive = await reconcileExecutiveStatuses(admin, status.id, value.statuses);
+    const { data: row, error: readError } = await admin
       .from("whatsapp_messages")
       .select("id, status")
       .eq("wa_message_id", status.id)
       .maybeSingle();
+    if (readError) throw new Error(readError.message);
     // A callback can arrive before the outbound row is saved; the stored event
     // keeps it durable and the next callback (or the send) reconciles it.
-    if (!row) continue;
+    if (!row) { if (!executive) complete = false; continue; }
     const current = STATUS_RANK[row.status] ?? -1;
     const next = STATUS_RANK[status.status] ?? -1;
     if (next < current) continue;
-    await admin
+    const updated = await admin
       .from("whatsapp_messages")
       .update({
         status: status.status,
@@ -148,7 +165,9 @@ async function handleStatus(admin: Admin, value: WaValue) {
           : null,
       })
       .eq("id", row.id);
+    if (updated.error) throw new Error(updated.error.message);
   }
+  return complete;
 }
 
 /** Short pause so a quick follow-up message is answered together. */
@@ -212,6 +231,9 @@ async function handleInbound(admin: Admin, value: WaValue) {
 
     // EGREED staff commands (rooms, tasks, stock, login...) are answered by EGREED, not the AI.
     if (text) {
+      // Authorization uses only the sender from the verified Meta payload.
+      const { handleExecutiveInbound } = await import("@/lib/whatsapp/executive.server");
+      if (await handleExecutiveInbound(admin, from, waId, text, message.context?.id)) continue;
       const { checkStaffRelay } = await import("@/lib/whatsapp/relay.server");
       const relay = await checkStaffRelay(from, text);
       if (relay.handled && relay.reply) {
@@ -311,11 +333,12 @@ async function handleInbound(admin: Admin, value: WaValue) {
       if (error) throw new Error(error.message);
       thread = created;
     }
+    if (!thread) throw new Error("Conversation could not be created");
 
     const inserted = resumeRow ? { data: resumeRow, error: null } : await admin
       .from("whatsapp_messages")
       .insert({
-        conversation_id: thread!.id,
+        conversation_id: thread.id,
         user_id: number.user_id,
         direction: "inbound",
         wa_message_id: waId,
@@ -329,11 +352,12 @@ async function handleInbound(admin: Admin, value: WaValue) {
       .single();
     const inboundRow = inserted.data;
     if (inserted.error) throw new Error(inserted.error.message);
+    if (!inboundRow) throw new Error("Inbound message could not be stored");
 
     await admin
       .from("whatsapp_conversations")
       .update({ last_message_at: new Date().toISOString(), contact_name: contactName })
-      .eq("id", thread!.id);
+      .eq("id", thread.id);
 
     if (!number.auto_reply) continue;
     if (!text) {
@@ -351,16 +375,16 @@ async function handleInbound(admin: Admin, value: WaValue) {
     const { data: newer } = await admin
       .from("whatsapp_messages")
       .select("id")
-      .eq("conversation_id", thread!.id)
+      .eq("conversation_id", thread.id)
       .eq("direction", "inbound")
-      .gt("created_at", inboundRow!.created_at)
+      .gt("created_at", inboundRow.created_at)
       .limit(1);
     if ((newer ?? []).length > 0) continue;
 
     const { data: history } = await admin
       .from("whatsapp_messages")
       .select("direction, content")
-      .eq("conversation_id", thread!.id)
+      .eq("conversation_id", thread.id)
       .order("created_at", { ascending: false })
       .limit(20);
 
@@ -379,7 +403,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
 
     const sent = await sendMirroredReply(from, reply, text);
     await admin.from("whatsapp_messages").insert({
-      conversation_id: thread!.id,
+      conversation_id: thread.id,
       user_id: number.user_id,
       direction: "outbound",
       wa_message_id: sent.ok ? sent.id : null,
@@ -391,7 +415,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
     await admin
       .from("whatsapp_conversations")
       .update({ last_message_at: new Date().toISOString() })
-      .eq("id", thread!.id);
+      .eq("id", thread.id);
   }
 }
 

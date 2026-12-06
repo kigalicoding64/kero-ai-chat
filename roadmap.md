@@ -1,2 +1,4 @@
 # Roadmap
-- Weekly admin updates ("Kero, what's new this week?") and scheduled client reminders — needs approved WhatsApp templates for messages outside 24h.
+- [x] Connect authorized CEO commands, client sends, forwarded-lead replies, operational updates, and seven-day executive briefings.
+- [x] Save dated tasks and clearly distinguish plans from automatic reminders.
+- [ ] Automatic scheduled client reminders — requires approved WhatsApp templates for recipients outside the 24-hour reply window; no automatic scheduling is claimed.

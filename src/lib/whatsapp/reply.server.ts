@@ -64,16 +64,32 @@ export async function forwardTeamNotes(reply: string, from?: string): Promise<st
       const { sendWhatsAppText } = await import("@/lib/whatsapp/gateway.server");
       const r = await sendWhatsAppText(TEAM_NUMBER, `Kero: new request from +${from.replace(/\D/g, "")}\n${notes.join("\n")}`);
       if (!r.ok) console.warn("[whatsapp] team notification failed", r.error);
+      else {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { recordForwardedLead } = await import("@/lib/whatsapp/executive.server");
+        await recordForwardedLead(supabaseAdmin, from, notes.join("\n"), r.id);
+      }
     } catch (error) { console.warn("[whatsapp] team notification failed", error); }
   }
   return clean;
 }
 
 export async function generateWhatsAppReply(history: Turn[], from?: string): Promise<string> {
-  return forwardTeamNotes(await generateRawReply(history), from);
+  let executiveContext = "";
+  if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { executiveIdentity, operationalContext } = await import("@/lib/whatsapp/executive.server");
+    const [name, notes] = await Promise.all([
+      from ? executiveIdentity(supabaseAdmin, from) : Promise.resolve(null),
+      operationalContext(supabaseAdmin),
+    ]);
+    executiveContext = notes;
+    if (name) executiveContext += `\nExecutive Assistant Mode: this sender is the authorized executive ${JSON.stringify(name)}. Help them manage leads, customer-facing operational updates, and saved tasks. Real commands run before this AI reply: tell +250727400680 [message]; reply lead: [message]; update info: [update]; task: [task]; schedule task: 2026-12-06T14:00+02:00 [task]; briefing; show tasks. For an unclear action, ask for the exact command or missing target/message; never claim you executed it. Tasks are saved plans, not automatic reminders. Do not forward this executive's requests back to themselves or emit NOTIFY_TEAM tags. Prices and payments remain controlled by the commercial feed.`;
+  }
+  return forwardTeamNotes(await generateRawReply(history, executiveContext), from);
 }
 
-async function generateRawReply(history: Turn[]): Promise<string> {
+async function generateRawReply(history: Turn[], executiveContext: string): Promise<string> {
   const signals = detectConversationSignals(history);
   const retrieved = retrieveKinyarwandaContext(history, 4);
   const contextHint = `\nConversation signals: ${JSON.stringify(signals)}${retrieved ? `\nLanguage reference:\n${retrieved}` : ""}`;
@@ -81,7 +97,7 @@ async function generateRawReply(history: Turn[]): Promise<string> {
   const systemMessage = messages[0];
   if (!systemMessage) throw new Error("Support instructions are unavailable");
   const web = await Promise.race([webContextFor(history).catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 4000))]);
-  messages[0] = { role: "system", content: `${systemMessage.content}\n${WHATSAPP_STYLE}${web}` };
+  messages[0] = { role: "system", content: `${systemMessage.content}\n${WHATSAPP_STYLE}${web}${executiveContext}` };
 
   // Prefer Gemini for WhatsApp whenever a Gemini key is available.
   try {
