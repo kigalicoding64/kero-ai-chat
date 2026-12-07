@@ -243,32 +243,36 @@ async function handleInbound(admin: Admin, value: WaValue) {
     }
 
     // Already handled (gateway retry or duplicate)?
-    const { data: seen } = await admin
+    const { data: seen, error: seenError } = await admin
       .from("whatsapp_messages")
       .select("id, conversation_id, created_at")
       .eq("wa_message_id", waId)
       .maybeSingle();
+    if (seenError) throw new Error(seenError.message);
     // A previous attempt may have been cut off before replying (gateway retry).
     // Only skip when a reply already exists after this message.
     let resumeRow: { id: string; created_at: string } | null = null;
     if (seen) {
-      const { data: answered } = await admin
+      const { data: answered, error: answeredError } = await admin
         .from("whatsapp_messages")
         .select("id")
         .eq("conversation_id", seen.conversation_id)
         .eq("direction", "outbound")
         .gte("created_at", seen.created_at)
+        .neq("status", "failed")
         .limit(1);
+      if (answeredError) throw new Error(answeredError.message);
       if ((answered ?? []).length > 0) continue;
       if (Date.now() - new Date(seen.created_at).getTime() > 10 * 60_000) continue;
       resumeRow = { id: seen.id, created_at: seen.created_at };
     }
 
-    const { data: number } = await admin
+    const { data: number, error: numberError } = await admin
       .from("whatsapp_numbers")
       .select("id, user_id, verified, auto_reply, verification_code, code_expires_at")
       .eq("phone_e164", from)
       .maybeSingle();
+    if (numberError) throw new Error(numberError.message);
 
     // --- Ownership confirmation: the owner may send the 6-digit code at any time ---
     if (number && !number.verified) {
@@ -293,38 +297,26 @@ async function handleInbound(admin: Admin, value: WaValue) {
       }
     }
 
-    // Unknown sender writing to the official support line: still answer, but there is
-    // no linked number to file the thread under, so reply without storing a thread.
-    if (!number) {
-      if (voiceFailed) {
-        await sendWhatsAppText(from, "Sorry, I couldn't hear that voice note clearly. Could you send it again or type it?");
-        continue;
-      }
-      if (!text) continue;
-      if (REPLY_DELAY_MS) await sleep(REPLY_DELAY_MS);
-      try {
-        const reply = await generateWhatsAppReply([{ role: "user", content: text }], from);
-        await sendMirroredReply(from, reply, text);
-      } catch (error) {
-        console.error("[whatsapp] guest reply failed", error);
-      }
-      continue;
-    }
+    // Public guests use the support line's owner, not a new user or registered number.
+    // Each sender still gets an isolated thread under the existing RLS policies.
+    const { supportConversationNumber, conversationTurns } = await import('@/lib/whatsapp/conversation.server');
+    const conversationNumber = number ?? await supportConversationNumber(admin);
 
     // --- Normal conversation ---
-    let { data: thread } = await admin
+    let { data: thread, error: threadError } = await admin
       .from("whatsapp_conversations")
       .select("id")
-      .eq("number_id", number.id)
+      .eq("number_id", conversationNumber.id)
       .eq("contact_phone", from)
       .maybeSingle();
+    if (threadError) throw new Error(threadError.message);
 
     if (!thread) {
       const { data: created, error } = await admin
         .from("whatsapp_conversations")
         .insert({
-          user_id: number.user_id,
-          number_id: number.id,
+          user_id: conversationNumber.user_id,
+          number_id: conversationNumber.id,
           contact_phone: from,
           contact_name: contactName,
         })
@@ -339,7 +331,7 @@ async function handleInbound(admin: Admin, value: WaValue) {
       .from("whatsapp_messages")
       .insert({
         conversation_id: thread.id,
-        user_id: number.user_id,
+        user_id: conversationNumber.user_id,
         direction: "inbound",
         wa_message_id: waId,
         content: text || `[${message.type ?? "unsupported"} message]`,
@@ -354,12 +346,13 @@ async function handleInbound(admin: Admin, value: WaValue) {
     if (inserted.error) throw new Error(inserted.error.message);
     if (!inboundRow) throw new Error("Inbound message could not be stored");
 
-    await admin
+    const updatedThread = await admin
       .from("whatsapp_conversations")
       .update({ last_message_at: new Date().toISOString(), contact_name: contactName })
       .eq("id", thread.id);
+    if (updatedThread.error) throw new Error(updatedThread.error.message);
 
-    if (!number.auto_reply) continue;
+    if (!conversationNumber.auto_reply) continue;
     if (!text) {
       await sendWhatsAppText(
         from,
@@ -372,26 +365,25 @@ async function handleInbound(admin: Admin, value: WaValue) {
 
     // Wait a moment: if they keep typing, the newer message answers for both.
     if (REPLY_DELAY_MS) await sleep(REPLY_DELAY_MS);
-    const { data: newer } = await admin
+    const { data: newer, error: newerError } = await admin
       .from("whatsapp_messages")
       .select("id")
       .eq("conversation_id", thread.id)
       .eq("direction", "inbound")
       .gt("created_at", inboundRow.created_at)
       .limit(1);
+    if (newerError) throw new Error(newerError.message);
     if ((newer ?? []).length > 0) continue;
 
-    const { data: history } = await admin
+    const { data: history, error: historyError } = await admin
       .from("whatsapp_messages")
-      .select("direction, content")
+      .select("direction, content, status")
       .eq("conversation_id", thread.id)
       .order("created_at", { ascending: false })
       .limit(20);
+    if (historyError) throw new Error(historyError.message);
 
-    const turns = (history ?? []).reverse().map((row) => ({
-      role: row.direction === "inbound" ? ("user" as const) : ("assistant" as const),
-      content: row.content,
-    }));
+    const turns = conversationTurns(history ?? []);
 
     let reply: string;
     try {
@@ -402,20 +394,31 @@ async function handleInbound(admin: Admin, value: WaValue) {
     }
 
     const sent = await sendMirroredReply(from, reply, text);
-    await admin.from("whatsapp_messages").insert({
+    const savedReply = await admin.from("whatsapp_messages").insert({
       conversation_id: thread.id,
-      user_id: number.user_id,
+      user_id: conversationNumber.user_id,
       direction: "outbound",
       wa_message_id: sent.ok ? sent.id : null,
       content: reply,
       status: sent.ok ? "accepted" : "failed",
       error: sent.ok ? null : sent.error.slice(0, 500),
     });
+    if (savedReply.error) throw new Error(savedReply.error.message);
+    if (!sent.ok) throw new Error(sent.error);
+    // Apply status events that arrived before the outbound row was committed.
+    const callbacks = await admin.from('whatsapp_webhook_events').select('payload')
+      .eq('event', 'whatsapp.status').is('processed_at', null).order('received_at', { ascending: false }).limit(100);
+    if (callbacks.error) throw new Error(callbacks.error.message);
+    for (const callback of callbacks.data ?? []) {
+      const statuses = waValue(callback.payload).statuses?.filter(status => status.id === sent.id);
+      if (statuses?.length) await handleStatus(admin, { statuses });
+    }
 
-    await admin
+    const finalUpdate = await admin
       .from("whatsapp_conversations")
       .update({ last_message_at: new Date().toISOString() })
       .eq("id", thread.id);
+    if (finalUpdate.error) throw new Error(finalUpdate.error.message);
   }
 }
 

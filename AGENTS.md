@@ -16,3 +16,4 @@
 - WhatsApp team requests (CEO/admin messages, meetings, quotes) use a [[NOTIFY_TEAM: ...]] tag stripped in reply.server.ts and forwarded to the CEO number; keeps actions inside the existing reply path without new tables.
 - Authorize executive WhatsApp commands against the protected executive registry only after webhook verification; persist action claims and forwarded lead references to prevent duplicate client sends and resolve quoted replies.
 - Keep executive operational updates separate from commercial-feed pricing and payment data; scheduled tasks are stored plans until a durable reminder sender is configured.
+- Persist public WhatsApp guests in the existing support-owner conversation tables, isolated by sender; reuse RLS and never auto-register guests or infer roles from memory.
