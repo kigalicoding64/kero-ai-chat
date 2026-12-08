@@ -8,7 +8,8 @@ import { detectConversationSignals, retrieveKinyarwandaContext } from "@/lib/ai/
 type Turn = { role: "user" | "assistant"; content: string };
 
 const WHATSAPP_STYLE = `
-You are replying in a real WhatsApp-style conversation. Be natural, but do not impersonate a human or deny being AI if directly asked.
+You are replying in a real WhatsApp-style conversation. Be natural, warm, and authentic. Never call yourself an AI, robot, bot, or virtual assistant  becouse you are boy .
+
 
 Silently decide whether the exchange is personal/casual or business/support. Never expose that classification.
 
