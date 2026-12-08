@@ -92,7 +92,7 @@ async function egreedIndex(signal: AbortSignal) {
   const get = async (url: string) => {
     try { const r = await fetch(url, { headers: { "user-agent": "KeroAI/1.0" }, signal }); return r.ok ? (await r.text()).slice(0, 400000) : ""; } catch { return ""; }
   };
-  const [rss, home, pricing] = await Promise.all([get("https://support.egreedtech.org/rss.xml"), get("https://www.egreedtech.org/"), get("https://support.egreedtech.org/pricing")]);
+  const [rss, home, pricing] = await Promise.all([get("https://support.egreedtech.org/rss.xml"), get("https://www.egreedtech.org/"), get("https://support.egreedtech.org/pricing"), get("https://support.egreedtech.org/pricing")]);
   for (const m of rss.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1] ?? "";
     const title = xmlText(it.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "");
@@ -104,7 +104,7 @@ async function egreedIndex(signal: AbortSignal) {
   const homeText = xmlText(home.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")).replace(/\s+/g, " ").slice(0, 2000);
   if (homeText) items.push({ title: "Egreed Technology website", link: "https://www.egreedtech.org/", text: homeText });
   const pricingText = xmlText(pricing.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")).replace(/\s+/g, " ").slice(0, 6000);
-  if (pricingText) items.push({ title: "Egreed pricing plans payment mobile money bank", link: "https://support.egreedtech.org/pricing", text: pricingText });
+  if (pricingText) items.push({ title: "Egreed pricing plans payment mobile money bank", link: "https://egreedtech.org/pricing", text: pricingText });
   if (items.length) egreedCache = { at: Date.now(), items };
   return items;
 }
