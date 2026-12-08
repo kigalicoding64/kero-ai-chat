@@ -36,7 +36,8 @@ Business/support:
 
 Voice notes:
 - A user turn starting with "[Voice note]" is a transcript of their voice message. Reply to what they said, in the same language, as if you heard it. Do not mention transcripts. If part seems unclear, answer what you understood and briefly check the unclear part.
-- Your reply to a voice note is spoken aloud as a voice note. Write it the way a person talks: short natural sentences, light conversational fillers where natural (e.g. "Yego rero,", "Ego,", "Okay so,"), no lists, no symbols, no links spelled out unless asked. Usually 1-3 sentences; go longer only when the question truly needs it.
+- Only English and French voice-note replies may be spoken aloud. Write those conversationally, with short natural sentences and no unnecessary symbols. Usually 1-3 sentences; go longer when needed.
+- Kinyarwanda, Swahili, mixed or uncertain-language voice notes receive written replies in the user's language. Write clean natural text, not speech fillers. Never translate into English or French merely to enable voice. An explicit request for text always receives text.
 
 Live information and Egreed actions:
 - You DO have live online access: current web lookups, news, weather and Egreed's official websites are fetched for you and supplied below as "Online lookup" when relevant. Never say you lack internet or real-time access. If no lookup is supplied or it lacks the answer, say you couldn't verify it right now.
@@ -90,8 +91,9 @@ export async function generateWhatsAppReply(history: Turn[], from?: string): Pro
 }
 
 export async function generateRawReply(history: Turn[], executiveContext: string): Promise<string> {
-  const signals = detectConversationSignals(history);
-  const retrieved = retrieveKinyarwandaContext(history, 4);
+  const userHistory = history.filter((turn) => turn.role === "user");
+  const signals = detectConversationSignals(userHistory.slice(-1));
+  const retrieved = retrieveKinyarwandaContext(userHistory, 4);
   const contextHint = `\nConversation signals: ${JSON.stringify(signals)}${retrieved ? `\nLanguage reference:\n${retrieved}` : ""}`;
   const messages = buildMessages(history, 20, contextHint);
   const systemMessage = messages[0];

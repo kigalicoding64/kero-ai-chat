@@ -1,6 +1,9 @@
 // Server-only. All WhatsApp Business calls go through the Lovable connector gateway;
 // the connection credentials never reach the browser.
 
+import { voiceAllowed } from "./voice-policy";
+export { wantsText } from "./voice-policy";
+
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/whatsapp";
 
 function keys() {
@@ -113,13 +116,8 @@ export async function sendWhatsAppVoice(to: string, audio: ArrayBuffer): Promise
   }
 }
 
-/** True when the person asked for a written answer (e.g. "write it", "andika", "en texte"). */
-export function wantsText(text: string): boolean {
-  return /\b(text|txt|write|written|type it|in writing|andika|nyandikira|mu nyandiko|texte|écri|ecri|maandishi|andikia)\b/i.test(text);
-}
-
 /**
- * Mirrors the channel: a voice note gets a voice note only, typed text gets text only.
+ * English/French voice notes get voice only; other languages and typed input get text.
  * Falls back to text if the voice reply can't be made, so the person always gets an answer.
  */
 export async function sendMirroredReply(
@@ -127,7 +125,7 @@ export async function sendMirroredReply(
   reply: string,
   inbound: string,
 ): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
-  if (inbound.startsWith("[Voice note]") && !wantsText(inbound)) {
+  if (voiceAllowed(inbound, reply)) {
     try {
       const { synthesizeVoiceNote } = await import("@/lib/whatsapp/voice.server");
       const r = await sendWhatsAppVoice(to, await synthesizeVoiceNote(reply));

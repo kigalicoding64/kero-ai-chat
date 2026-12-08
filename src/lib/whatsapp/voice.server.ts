@@ -110,6 +110,8 @@ export function prepareSpokenText(text: string, kinyarwanda: boolean): string {
 
 /** Turns a reply into a spoken Ogg/Opus voice note. */
 export async function synthesizeVoiceNote(text: string): Promise<ArrayBuffer> {
+  const { voiceLanguage } = await import("./voice-policy");
+  if (voiceLanguage(text) === "unsupported") throw new Error("This language uses written replies instead of voice");
   const kinyarwanda = RW_HINT.test(text);
   const { activeClonedVoiceId, speakWithVoice } = await import("@/lib/whatsapp/cloned-voice.server");
   const clonedId = await activeClonedVoiceId();
