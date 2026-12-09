@@ -18,3 +18,4 @@
 - Keep executive operational updates separate from commercial-feed pricing and payment data; scheduled tasks are stored plans until a durable reminder sender is configured.
 - Persist public WhatsApp guests in the existing support-owner conversation tables, isolated by sender; reuse RLS and never auto-register guests or infer roles from memory.
 - Centralize automatic voice-language eligibility in voice-policy.ts and enforce it before delivery and synthesis; uncertain detection falls back to text without translating the answer.
+- Restrict authenticated model-catalog reads to active rows through database policies; inactive catalog entries are internal configuration, not selectable models.
