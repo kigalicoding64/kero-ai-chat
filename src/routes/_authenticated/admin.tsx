@@ -76,6 +76,7 @@ function AdminPage() {
         </div>
 
         <AiProviderSettings />
+        <div className="mt-6"><Button variant="outline" asChild><Link to="/companies">Company workspaces</Link></Button></div>
         <StaffTools />
         <DeveloperKeys />
         <VoiceStudio />

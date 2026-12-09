@@ -19,3 +19,5 @@
 - Persist public WhatsApp guests in the existing support-owner conversation tables, isolated by sender; reuse RLS and never auto-register guests or infer roles from memory.
 - Centralize automatic voice-language eligibility in voice-policy.ts and enforce it before delivery and synthesis; uncertain detection falls back to text without translating the answer.
 - Restrict authenticated model-catalog reads to active rows through database policies; inactive catalog entries are internal configuration, not selectable models.
+- Company access uses separate protected membership roles and private credential/session records; only verified WhatsApp senders reach its service-only login function, and company roles never grant global Egreed executive privileges.
+- Company PINs are hashed inside administrator-authorized database functions and redacted from the durable webhook inbox; login transitions and reply reservations are atomic, with ambiguous sends retained for review instead of blindly retried.

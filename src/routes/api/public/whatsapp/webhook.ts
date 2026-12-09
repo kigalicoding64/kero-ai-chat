@@ -2,6 +2,7 @@
 // Path is a contract: POST /api/public/whatsapp/webhook
 
 import { createFileRoute } from "@tanstack/react-router";
+import { redactCompanyPins } from '@/lib/company-access';
 
 interface WaValue {
   contacts?: { profile?: { name?: string }; wa_id?: string }[];
@@ -83,7 +84,7 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
         if (!existing) {
           const { error } = await supabaseAdmin
             .from("whatsapp_webhook_events")
-            .insert({ delivery_id: deliveryId, event, payload: payload as never });
+            .insert({ delivery_id: deliveryId, event, payload: redactCompanyPins(payload) as never });
           if (error && !error.message.includes("duplicate")) {
             console.error("[whatsapp] inbox write failed", error.message);
             return new Response("storage error", { status: 500 });
@@ -139,10 +140,12 @@ type Admin = typeof import("@/integrations/supabase/client.server")["supabaseAdm
 
 async function handleStatus(admin: Admin, value: WaValue) {
   const { reconcileExecutiveStatuses } = await import("@/lib/whatsapp/executive.server");
+  const { reconcileCompanyStatuses } = await import('@/lib/whatsapp/company.server');
   let complete = true;
   for (const status of value.statuses ?? []) {
     if (!status.id || !status.status) continue;
     const executive = await reconcileExecutiveStatuses(admin, status.id, value.statuses);
+    const company = await reconcileCompanyStatuses(admin, status.id, value.statuses);
     const { data: row, error: readError } = await admin
       .from("whatsapp_messages")
       .select("id, status")
@@ -151,7 +154,7 @@ async function handleStatus(admin: Admin, value: WaValue) {
     if (readError) throw new Error(readError.message);
     // A callback can arrive before the outbound row is saved; the stored event
     // keeps it durable and the next callback (or the send) reconciles it.
-    if (!row) { if (!executive) complete = false; continue; }
+    if (!row) { if (!executive && !company) complete = false; continue; }
     const current = STATUS_RANK[row.status] ?? -1;
     const next = STATUS_RANK[status.status] ?? -1;
     if (next < current) continue;
@@ -227,6 +230,13 @@ async function handleInbound(admin: Admin, value: WaValue) {
         await sendWhatsAppText(from, verifyReply);
         continue;
       }
+    }
+
+    // Company login is sender-bound and separate from global executive privileges.
+    // Unregistered guests and members outside a company session keep the existing relay/support path.
+    if (text) {
+      const { handleCompanyInbound } = await import('@/lib/whatsapp/company.server');
+      if (await handleCompanyInbound(admin, from, waId, text)) continue;
     }
 
     // EGREED staff commands (rooms, tasks, stock, login...) are answered by EGREED, not the AI.

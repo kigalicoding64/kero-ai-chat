@@ -73,6 +73,218 @@ export type Database = {
         }
         Relationships: []
       }
+      company_member_credentials: {
+        Row: {
+          member_id: string
+          pin_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          member_id: string
+          pin_hash: string
+        }
+        Update: {
+          member_id?: string
+          pin_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_member_credentials_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "company_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_member_roles: {
+        Row: {
+          member_id: string
+          role: string
+        }
+        ComputedFields: never
+        Insert: {
+          member_id: string
+          role: string
+        }
+        Update: {
+          member_id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_member_roles_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "company_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_members: {
+        Row: {
+          company_id: string
+          created_at: string
+          display_name: string
+          id: string
+          is_active: boolean
+          phone: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          display_name: string
+          id?: string
+          is_active?: boolean
+          phone: string
+          username: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_active?: boolean
+          phone?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_members_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_whatsapp_replies: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          delivery_status: string
+          delivery_times: NonNullable<Json>
+          error: string | null
+          inbound_id: string
+          phone: string
+          provider_id: string | null
+          reply: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          delivery_status?: string
+          delivery_times?: NonNullable<Json>
+          error?: string | null
+          inbound_id: string
+          phone: string
+          provider_id?: string | null
+          reply: string
+          state?: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          delivery_status?: string
+          delivery_times?: NonNullable<Json>
+          error?: string | null
+          inbound_id?: string
+          phone?: string
+          provider_id?: string | null
+          reply?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_whatsapp_replies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_whatsapp_sessions: {
+        Row: {
+          company_id: string | null
+          expires_at: string
+          failed_attempts: number
+          locked_until: string | null
+          member_id: string | null
+          phone: string
+          stage: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          expires_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          member_id?: string | null
+          phone: string
+          stage?: string
+        }
+        Update: {
+          company_id?: string | null
+          expires_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          member_id?: string | null
+          phone?: string
+          stage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_whatsapp_sessions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company_workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_whatsapp_sessions_company_id_member_id_fkey"
+            columns: ["company_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "company_members"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      company_workspaces: {
+        Row: {
+          code: string
+          created_at: string
+          currency: string
+          id: string
+          is_active: boolean
+          name: string
+          timezone: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          currency?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          timezone?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          timezone?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           archived: boolean
@@ -546,12 +758,40 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      change_company_member_access: {
+        Args: { _is_active: boolean; _member_id: string; _pin?: string }
+        Returns: undefined
+      }
+      company_whatsapp_step: {
+        Args: { _inbound_id: string; _phone: string; _text: string }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      provision_company_member: {
+        Args: {
+          _company_id: string
+          _display_name: string
+          _phone: string
+          _pin: string
+          _role: string
+          _username: string
+        }
+        Returns: string
+      }
+      record_company_delivery: {
+        Args: {
+          _error?: string
+          _provider_id: string
+          _status: string
+          _timestamp?: string
+        }
+        Returns: undefined
       }
       record_executive_delivery: {
         Args: {
