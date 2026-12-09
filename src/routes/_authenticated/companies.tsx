@@ -21,7 +21,7 @@ export const Route = createFileRoute('/_authenticated/companies')({
   ] }),
   loader: ({ context }) => context.queryClient.ensureQueryData(companiesOptions()),
   component: CompaniesPage,
-  errorComponent: ({ error }) => <main className="mx-auto max-w-4xl p-6"><Link to="/admin" className="text-primary">Back to settings</Link><p className="mt-6 text-destructive">{error.message}</p></main>,
+  errorComponent: ({ error }) => <main className="mx-auto max-w-4xl p-6"><Link to="/admin" className="text-primary">Back to settings</Link><p className="mt-6 text-destructive">{error instanceof Error ? error.message : 'Company access could not be loaded.'}</p></main>,
 });
 
 function CompaniesPage() {
@@ -31,7 +31,9 @@ function CompaniesPage() {
   const [name, setName] = useState(''); const [code, setCode] = useState('');
   const [currency, setCurrency] = useState('RWF'); const [timezone, setTimezone] = useState('Africa/Kigali');
   const add = useMutation({ mutationFn: useServerFn(createCompany), onSuccess: async result => {
-    setName(''); setCode(''); setSelectedId(result.id); await queryClient.invalidateQueries({ queryKey: ['company-workspaces'] });
+    setName(''); setCode('');
+    if (result && typeof result === 'object' && 'id' in result && typeof result.id === 'string') setSelectedId(result.id);
+    await queryClient.invalidateQueries({ queryKey: ['company-workspaces'] });
   } });
   const status = useMutation({ mutationFn: useServerFn(changeCompanyStatus), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['company-workspaces'] }) });
   const selected = companies.find(company => company.id === selectedId) ?? companies[0];
